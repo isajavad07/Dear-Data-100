@@ -17,6 +17,9 @@ Each observation represents one app and includes:
 2. Make sure `phoneUsage.csv` is inside the sketch's `data` folder.
 3. Press **Run** to launch the visualisation.
 
+### Interacting with the Visualisation
+
+- **Hover** over a mark to see its details.
 
 ## How the Data Is Shown
 

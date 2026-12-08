@@ -1,25 +1,27 @@
 // PHONE HABITS - a Dear Data style sketch
 // Each row of phoneUsage.csv becomes one AppUsage object.
+// Hover over a mark to see its details.
 
 Table table;
 ArrayList<AppUsage> items = new ArrayList<AppUsage>();
 
+AppUsage hovered = null;
+
 String[] categories = {"Social media", "Messaging", "Gaming", "Entertainment",
-                       "Music", "Education", "Productivity"};
+  "Music", "Education", "Productivity"};
 color[] catColours;
 
 void setup() {
   fullScreen();
   smooth(8);
-  noLoop();
 
   catColours = new color[] {
-    color(255, 46, 147),   // Social media - pink
-    color(0, 229, 255),    // Messaging - cyan
-    color(61, 255, 107),   // Gaming - green
-    color(255, 138, 0),    // Entertainment - orange
-    color(157, 77, 255),   // Music - purple
-    color(230, 255, 0),    // Education - yellow
+    color(255, 46, 147), // Social media - pink
+    color(0, 229, 255), // Messaging - cyan
+    color(61, 255, 107), // Gaming - green
+    color(255, 138, 0), // Entertainment - orange
+    color(157, 77, 255), // Music - purple
+    color(230, 255, 0), // Education - yellow
     color(47, 107, 255)    // Productivity - blue
   };
 
@@ -37,13 +39,15 @@ void loadData() {
   for (int i = 0; i < total; i++) {
     TableRow row = table.getRow(i);
     // columns by position: 0 Item, 1 Date, 2 Apps, 3 Duration, 4 Category, 5 Notifications, 6 Pick ups
+    String date = clean(row.getString(1));
     String app = clean(row.getString(2));
-    float mins = toMinutes(row.getString(3));
+    String durText = clean(row.getString(3));
+    float mins = toMinutes(durText);
     int cat = categoryNumber(clean(row.getString(4)));
     int notif = int(clean(row.getString(5)));
     int pick = int(clean(row.getString(6)));
 
-    items.add(new AppUsage(app, mins, cat, notif, pick, i, total));
+    items.add(new AppUsage(date, app, durText, mins, cat, notif, pick, i, total));
   }
 
   // find the biggest values so every item can be scaled
@@ -59,6 +63,15 @@ void loadData() {
 void draw() {
   background(12, 12, 20);
 
+  hovered = null;
+  for (AppUsage a : items) {
+    if (a.isOver()) {
+      hovered = a;
+      break;
+    }
+  }
+  cursor(hovered != null ? HAND : ARROW);
+
   // 1. thin lines joining each day to the next
   for (int i = 0; i < items.size() - 1; i++) {
     items.get(i).connectTo(items.get(i + 1));
@@ -68,6 +81,12 @@ void draw() {
   for (AppUsage a : items) a.displayDot();
 
   drawText();
+
+  // the hover outline and information card go on top of everything
+  if (hovered != null) {
+    hovered.displayHighlight();
+    drawCard(hovered, mouseX + 20, mouseY + 20);
+  }
 }
 
 // ---------- helper functions ----------
@@ -96,6 +115,43 @@ int categoryNumber(String name) {
   return 0;
 }
 
+// information card that follows the mouse
+void drawCard(AppUsage a, float cx, float cy) {
+  String[] lines = {
+    a.app,
+    categories[a.category],
+    "Date: " + a.date,
+    "Time on app: " + a.durationText,
+    "Notifications: " + a.notifications,
+    "Pick-ups: " + a.pickups
+  };
+
+  textSize(16);
+  textAlign(LEFT);
+
+  // card size from the longest line of text
+  float boxW = 0;
+  for (String l : lines) boxW = max(boxW, textWidth(l));
+  boxW += 30;
+  float lineH = 26;
+  float boxH = lines.length * lineH + 20;
+
+  // keep the card on the screen
+  cx = constrain(cx, 10, width - boxW - 10);
+  cy = constrain(cy, 10, height - boxH - 10);
+
+  fill(20, 20, 32, 235);
+  stroke(a.col);                               // border in the category colour
+  strokeWeight(1.5);
+  rect(cx, cy, boxW, boxH, 8);
+
+  noStroke();
+  for (int i = 0; i < lines.length; i++) {
+    fill(i == 0 ? a.col : 255);                // app name in its category colour
+    text(lines[i], cx + 15, cy + 12 + (i + 1) * lineH - 6);
+  }
+}
+
 void drawText() {
   fill(255);
   textAlign(CENTER);
@@ -104,6 +160,7 @@ void drawText() {
   textSize(15);
   fill(200);
   text("one spiral, one record per mark, earliest at the centre", width / 2, 76);
+  text("hover over a mark to explore", width / 2, 98);
 
   // legend
   textAlign(LEFT);
@@ -123,60 +180,4 @@ void drawText() {
   text("Ring size = phone pick-ups", width - 30, 79);
   text("Ring thickness = notifications", width - 30, 103);
   text("Colour = app category", width - 30, 127);
-}
-
-// ============================================================
-// THE CLASS: one object = one observation
-// ============================================================
-class AppUsage {
-  String app;
-  float minutes;
-  int category, notifications, pickups;
-  float x, y;                    // position on the spiral
-  float dotSize, ringSize, ringThickness;
-  color col;
-
-  AppUsage(String app_, float mins_, int cat_, int notif_, int pick_, int index, int total) {
-    app = app_;
-    minutes = mins_;
-    category = cat_;
-    notifications = notif_;
-    pickups = pick_;
-    col = catColours[category];
-
-    // spiral position: first record in the centre, last on the outside
-    float t = sqrt(index / float(total - 1));
-    float angle = t * TWO_PI * 5.5;
-    float radius = lerp(70, 390, t);
-    x = width / 2 + cos(angle) * radius;
-    y = height / 2 + 30 + sin(angle) * radius;
-  }
-
-  // turn the raw data into sizes
-  void setSizes(float maxMins, float maxNotif, float maxPick) {
-    dotSize = map(sqrt(minutes), 0, sqrt(maxMins), 5, 22);
-    ringSize = map(pickups, 0, maxPick, 25, 62);
-    ringThickness = map(notifications, 0, maxNotif, 0.8, 7);
-  }
-
-  void connectTo(AppUsage other) {
-    stroke(col, 90);
-    strokeWeight(1);
-    line(x, y, other.x, other.y);
-  }
-
-  void displayRing() {
-    noFill();
-    stroke(col, 200);
-    strokeWeight(ringThickness);
-    ellipse(x, y, ringSize, ringSize);
-  }
-
-  void displayDot() {
-    noStroke();
-    fill(col, 50);                          // soft glow
-    ellipse(x, y, dotSize * 1.9, dotSize * 1.9);
-    fill(col);
-    ellipse(x, y, dotSize, dotSize);
-  }
 }
