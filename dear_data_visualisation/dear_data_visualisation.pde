@@ -89,6 +89,13 @@ void draw() {
   }
 }
 
+void keyPressed() {
+  if (key == 's' || key == 'S') {
+    save("phone-habits.png");
+    println("Saved phone-habits.png");
+  }
+}
+
 // ---------- helper functions ----------
 
 // the CSV contains hidden non-breaking spaces, so swap them for normal ones
